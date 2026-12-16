@@ -213,10 +213,7 @@ export function useDocumentSession(
       setNotice({ kind: "error", message: result.message });
     else {
       store.queue(persisted, document.revision, true);
-      setNotice({
-        kind: "info",
-        message: "Storage is available. Your current scene has been preserved.",
-      });
+      setNotice(null);
     }
   }
 

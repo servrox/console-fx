@@ -46,6 +46,36 @@ afterEach(() => {
 });
 
 describe("document session transitions", () => {
+  it("reports the observed save result when retrying draft storage", () => {
+    const hook = session();
+    act(() =>
+      hook.result.current.dispatch({ type: "replace", scene: current }),
+    );
+    const writes = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new Error("quota exceeded");
+      });
+    act(() => vi.runAllTimers());
+    expect(hook.result.current.storageIssue).toBe(true);
+    act(() => {
+      hook.result.current.retryStorage();
+      vi.runAllTimers();
+    });
+    expect(hook.result.current.draftStatus?.kind).toBe("error");
+    expect(hook.result.current.notice).toBeNull();
+    expect(hook.result.current.document.scene).toEqual(current);
+    writes.mockRestore();
+
+    act(() => {
+      hook.result.current.retryStorage();
+      vi.runAllTimers();
+    });
+    expect(hook.result.current.storageIssue).toBe(false);
+    expect(hook.result.current.draftStatus?.kind).toBe("saved");
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY)!)).toEqual(current);
+  });
+
   it("resumes the draft once during effect replay and loads an import as one undoable change", async () => {
     localStorage.setItem(DRAFT_KEY, JSON.stringify(current));
     const writes = vi.spyOn(Storage.prototype, "setItem");
